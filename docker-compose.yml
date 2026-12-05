@@ -1,0 +1,39 @@
+name: "esphome"
+
+# ESPHome dashboard + compiler for the Tab5 weather dashboard (and future
+# ESPHome devices). Standalone project: removing it is just
+#   docker compose down && rm -rf ~/projects/esphome
+# and nothing in weewxrtlsdr / weewx51 / weewxscwvue depends on it.
+
+services:
+  esphome:
+    image: esphome/esphome:2026.11.2   # pinned: upgrade deliberately, roll back by changing this tag
+    container_name: esphome
+    restart: unless-stopped
+    network_mode: host                # dashboard on :6052, mDNS device discovery, OTA uploads
+    # The whole project is mounted (not just ./config) so the dashboard sees
+    # config/ is inside THIS git repo; otherwise Device Builder git-inits its
+    # own "version history" repo in config/ and it collides with this one.
+    command: ["dashboard", "/project/config"]
+    working_dir: /project
+    volumes:
+      - ./:/project                   # config/ = device YAML + secrets.yaml (gitignored)
+      - esphome-cache:/root/.cache    # ESP-IDF toolchains + build cache (several GB, rebuildable)
+    environment:
+      - TZ=America/Chicago
+      # container runs as root, repo is owned by jkozik: let git trust it
+      - GIT_CONFIG_COUNT=1
+      - GIT_CONFIG_KEY_0=safe.directory
+      - GIT_CONFIG_VALUE_0=/project
+    # The VM has 2 vCPUs. Compiles peg every core for many minutes; cap it so
+    # weewx-rtldavis / weewx-scw never fall behind (see Zabbix stale alerts history).
+    cpus: 1.0
+    mem_limit: 3g
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  esphome-cache:

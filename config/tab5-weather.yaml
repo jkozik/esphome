@@ -1,0 +1,162 @@
+# M5Stack Tab5 weather dashboard -- Phase 3 "hello world".
+# Goal: prove display + touch + WiFi (via the ESP32-C6 co-processor) + MQTT,
+# using the indoor temperature m5-env3 ALREADY publishes, so weewx is untouched.
+#
+# Hardware revision: Tab5 units made after 2025-10-14 use one ST7123 (or ST7121)
+# chip for display AND touch. Units bought Nov 2026 should be that revision.
+# The label on the back (above the Espressif logo) names the chip.
+#   - touch works but screen black  -> change display model ST7123 <-> ST7121
+#   - original GT911/ILI9881C unit  -> model M5STACK-TAB5 + gt911 touchscreen
+# Base pins from https://devices.esphome.io/devices/m5stack-tab5/
+
+substitutions:
+  name: tab5-weather
+  friendly_name: Tab5 Weather
+  mqtt_broker: 192.168.100.174
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  variant: esp32p4
+  cpu_frequency: 360MHz   # 400MHz is flagged experimental/may not boot
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+    advanced:
+      enable_idf_experimental_features: true
+
+psram:
+  mode: hex
+  speed: 200MHz
+
+# WiFi lives on the ESP32-C6, reached over SDIO.
+esp32_hosted:
+  variant: esp32c6
+  clk_pin: GPIO12
+  cmd_pin: GPIO13
+  d0_pin: GPIO11
+  d1_pin: GPIO10
+  d2_pin: GPIO9
+  d3_pin: GPIO8
+  reset_pin: GPIO15
+  slot: 1
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "Tab5-Weather Fallback"
+    password: !secret ota_password
+
+captive_portal:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+mqtt:
+  broker: ${mqtt_broker}
+  discovery: false          # don't announce entities; we only subscribe
+  topic_prefix: ${name}
+
+i2c:
+  - id: bsp_bus
+    sda: GPIO31
+    scl: GPIO32
+    frequency: 400kHz
+
+esp_ldo:
+  - voltage: 2.5V
+    channel: 3
+
+pi4ioe5v6408:
+  - id: pi4ioe1
+    address: 0x43   # 4: lcd reset, 5: touch reset
+  - id: pi4ioe2
+    address: 0x44   # 0: wifi (C6) power
+
+switch:
+  - platform: gpio
+    id: wifi_power
+    name: "WiFi Power"
+    pin:
+      pi4ioe5v6408: pi4ioe2
+      number: 0
+    restore_mode: ALWAYS_ON
+
+output:
+  - platform: ledc
+    pin: GPIO22
+    id: backlight_pwm
+    frequency: 1000Hz
+
+light:
+  - platform: monochromatic
+    output: backlight_pwm
+    name: "Display Backlight"
+    id: backlight
+    restore_mode: ALWAYS_ON
+
+display:
+  - platform: mipi_dsi
+    id: tab5_display
+    model: M5STACK-TAB5-ST7123
+    dimensions:
+      width: 720
+      height: 1280
+    reset_pin:
+      pi4ioe5v6408: pi4ioe1
+      number: 4
+
+touchscreen:
+  - platform: st7123
+    id: touch
+    interrupt_pin: GPIO23
+
+sensor:
+  - platform: mqtt_subscribe
+    id: indoor_temp_c
+    topic: m5-env3/sensor/indoor_temperature/state
+    on_value:
+      - lvgl.label.update:
+          id: lbl_temp
+          text:
+            format: "%.1f°F"
+            args: ['x * 9.0 / 5.0 + 32.0']
+
+lvgl:
+  displays: tab5_display
+  touchscreens: touch
+  buffer_size: 100%
+  rotation: 90            # landscape 1280x720 (must be here, not in display:)
+  pages:
+    - id: main_page
+      bg_color: 0x101820
+      widgets:
+        - label:
+            align: TOP_MID
+            y: 60
+            text: "Naperville Weather - hello world"
+            text_color: 0xA0B4C8
+            text_font: montserrat_28
+        - label:
+            id: lbl_temp
+            align: CENTER
+            text: "--.-°F"
+            text_color: 0xFFFFFF
+            text_font: montserrat_48
+        - label:
+            align: BOTTOM_MID
+            y: -60
+            text: "indoor temp from m5-env3 via MQTT"
+            text_color: 0x708090
+            text_font: montserrat_20
