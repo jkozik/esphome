@@ -1,6 +1,6 @@
 # M5Stack Tab5 weather dashboard -- Phase 3 "hello world".
 # Goal: prove display + touch + WiFi (via the ESP32-C6 co-processor) + MQTT,
-# using the indoor temperature m5-env3 ALREADY publishes, so weewx is untouched.
+# showing outside temp and rain today from weewxrtlsdr's weather/# MQTT topics.
 #
 # Hardware revision: Tab5 units made after 2025-10-14 use one ST7123 (or ST7121)
 # chip for display AND touch. Units bought Nov 2026 should be that revision.
@@ -123,15 +123,25 @@ touchscreen:
     interrupt_pin: GPIO23
 
 sensor:
+  # Published by weewxrtlsdr's tab5mqtt service (retained, US units)
   - platform: mqtt_subscribe
-    id: indoor_temp_c
-    topic: m5-env3/sensor/indoor_temperature/state
+    id: out_temp
+    topic: weather/outTemp
     on_value:
       - lvgl.label.update:
           id: lbl_temp
           text:
             format: "%.1f°F"
-            args: ['x * 9.0 / 5.0 + 32.0']
+            args: ['x']
+  - platform: mqtt_subscribe
+    id: day_rain
+    topic: weather/dayRain
+    on_value:
+      - lvgl.label.update:
+          id: lbl_rain
+          text:
+            format: "%.2f in"
+            args: ['x']
 
 lvgl:
   displays: tab5_display
@@ -151,12 +161,20 @@ lvgl:
         - label:
             id: lbl_temp
             align: CENTER
+            x: -250
             text: "--.-°F"
             text_color: 0xFFFFFF
             text_font: montserrat_48
         - label:
+            id: lbl_rain
+            align: CENTER
+            x: 250
+            text: "-.-- in"
+            text_color: 0x4FC3F7
+            text_font: montserrat_48
+        - label:
             align: BOTTOM_MID
             y: -60
-            text: "indoor temp from m5-env3 via MQTT"
+            text: "outside temp + rain today from weewx via MQTT (weather/#)"
             text_color: 0x708090
             text_font: montserrat_20

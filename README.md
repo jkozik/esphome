@@ -120,9 +120,9 @@ printed on the label on the back, above the Espressif logo.
 | # | What                                                            | Status |
 |---|-----------------------------------------------------------------|--------|
 | 0 | Confirm ESPHome supports the Tab5 (2026.11.x: ST7123/ST7121 models) | done |
-| 1 | weewxrtlsdr publishes weather to MQTT (branch in that repo)      | planned |
+| 1 | weewxrtlsdr publishes weather to MQTT (tab5mqtt service)         | live (branch feature/tab5-mqtt) |
 | 2 | This project: ESPHome container                                   | done |
-| 3 | Tab5 "hello world": display, touch, WiFi, m5-env3 indoor temp via MQTT | built, not yet flashed |
+| 3 | Tab5 "hello world": display, touch, WiFi, outTemp + dayRain via MQTT | built, not yet flashed |
 | 4 | Dashboard layout (LVGL)                                           | |
 | 5 | Radar loop (left half)                                            | |
 | 6 | Later: swipe to a forecast page                                   | |
