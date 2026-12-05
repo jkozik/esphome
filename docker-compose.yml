@@ -27,7 +27,7 @@ services:
       - GIT_CONFIG_VALUE_0=/project
     # The VM has 2 vCPUs. Compiles peg every core for many minutes; cap it so
     # weewx-rtldavis / weewx-scw never fall behind (see Zabbix stale alerts history).
-    cpus: 1.0
+    cpus: 1.5               # weewx-rtldavis uses ~0.15 CPU; 1.5 still leaves it headroom
     mem_limit: 3g
     logging:
       driver: json-file

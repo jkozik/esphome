@@ -54,7 +54,7 @@ The Tab5 is meant for checking the weather at a glance. It does not replace a ph
 
 ```
 esphome/
-├── docker-compose.yml          esphome/esphome (pinned tag), host network, 1-CPU cap
+├── docker-compose.yml          esphome/esphome (pinned tag), host network, 1.5-CPU cap
 ├── config/
 │   ├── tab5-weather.yaml       Tab5 firmware definition
 │   ├── secrets.yaml            WiFi/OTA/API secrets  (gitignored, chmod 600)
