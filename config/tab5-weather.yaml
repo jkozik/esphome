@@ -150,7 +150,141 @@ sun:
   latitude: 41.79
   longitude: -88.12
 
+# ---------------------------------------------------------------------------
+# Radar: 10 JPEG frames of the NWS KLOT loop, served on the LAN by the
+# radar-fetch/radar-web containers (../radar). Downloaded one after another
+# whenever radar/updated changes on MQTT. While frames download, the screen
+# shows a frame that is NOT being replaced (re-downloading may move its memory).
+# ---------------------------------------------------------------------------
+http_request:
+  timeout: 15s
+
+image:
+  - platform: online_image
+    id: radar_f0
+    url: http://192.168.100.174:8097/frame0.jpg
+    format: JPEG
+    type: RGB565
+    update_interval: never
+    on_download_finished:
+      - component.update: radar_f1
+    on_error:
+      - component.update: radar_f1
+  - platform: online_image
+    id: radar_f1
+    url: http://192.168.100.174:8097/frame1.jpg
+    format: JPEG
+    type: RGB565
+    update_interval: never
+    on_download_finished:
+      - component.update: radar_f2
+    on_error:
+      - component.update: radar_f2
+  - platform: online_image
+    id: radar_f2
+    url: http://192.168.100.174:8097/frame2.jpg
+    format: JPEG
+    type: RGB565
+    update_interval: never
+    on_download_finished:
+      - component.update: radar_f3
+    on_error:
+      - component.update: radar_f3
+  - platform: online_image
+    id: radar_f3
+    url: http://192.168.100.174:8097/frame3.jpg
+    format: JPEG
+    type: RGB565
+    update_interval: never
+    on_download_finished:
+      - component.update: radar_f4
+    on_error:
+      - component.update: radar_f4
+  - platform: online_image
+    id: radar_f4
+    url: http://192.168.100.174:8097/frame4.jpg
+    format: JPEG
+    type: RGB565
+    update_interval: never
+    on_download_finished:
+      - component.update: radar_f5
+    on_error:
+      - component.update: radar_f5
+  - platform: online_image
+    id: radar_f5
+    url: http://192.168.100.174:8097/frame5.jpg
+    format: JPEG
+    type: RGB565
+    update_interval: never
+    on_download_finished:
+      - component.update: radar_f6
+    on_error:
+      - component.update: radar_f6
+  - platform: online_image
+    id: radar_f6
+    url: http://192.168.100.174:8097/frame6.jpg
+    format: JPEG
+    type: RGB565
+    update_interval: never
+    on_download_finished:
+      - component.update: radar_f7
+    on_error:
+      - component.update: radar_f7
+  - platform: online_image
+    id: radar_f7
+    url: http://192.168.100.174:8097/frame7.jpg
+    format: JPEG
+    type: RGB565
+    update_interval: never
+    on_download_finished:
+      - component.update: radar_f8
+    on_error:
+      - component.update: radar_f8
+  - platform: online_image
+    id: radar_f8
+    url: http://192.168.100.174:8097/frame8.jpg
+    format: JPEG
+    type: RGB565
+    update_interval: never
+    on_download_finished:
+      - lambda: 'lv_image_set_src(id(radar_img), id(radar_f8)->get_lv_image_dsc());'
+      - component.update: radar_f9
+    on_error:
+      - lambda: 'lv_image_set_src(id(radar_img), id(radar_f8)->get_lv_image_dsc());'
+      - component.update: radar_f9
+  - platform: online_image
+    id: radar_f9
+    url: http://192.168.100.174:8097/frame9.jpg
+    format: JPEG
+    type: RGB565
+    update_interval: never
+    on_download_finished:
+      - script.execute: radar_refresh_done
+    on_error:
+      - script.execute: radar_refresh_done
+
 globals:
+  - id: radar_busy          # frames are downloading: animation paused
+    type: bool
+    initial_value: 'false'
+  - id: radar_loaded        # at least one full set of frames downloaded
+    type: bool
+    initial_value: 'false'
+  - id: radar_frame
+    type: int
+    initial_value: '9'
+  - id: radar_hold          # ticks left to pause on the newest frame
+    type: int
+    initial_value: '0'
+  - id: radar_n
+    type: int
+    initial_value: '10'
+  - id: radar_ts            # epoch of the loop on screen (radar/updated)
+    type: uint32_t
+    initial_value: '0'
+  - id: radar_pending_ts    # epoch of the loop being downloaded
+    type: uint32_t
+    initial_value: '0'
   - id: last_rx_ms          # millis() of the newest weather/dateTime message
     type: uint32_t
     initial_value: '0'
@@ -159,6 +293,34 @@ globals:
     initial_value: 'false'
 
 script:
+  - id: radar_refresh
+    mode: single            # a refresh already running picks up the newest files anyway
+    then:
+      - lambda: |-
+          id(radar_busy) = true;
+          // show the newest frame while frames 0..8 are replaced
+          lv_image_set_src(id(radar_img), id(radar_f9)->get_lv_image_dsc());
+      - component.update: radar_f0
+
+  - id: radar_refresh_done
+    then:
+      - lambda: |-
+          id(radar_busy) = false;
+          id(radar_ts) = id(radar_pending_ts);
+          id(radar_frame) = id(radar_n) - 1;
+          id(radar_hold) = 7;
+          if (!id(radar_loaded)) {
+            id(radar_loaded) = true;
+            lv_obj_remove_flag(id(radar_img), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(id(lbl_radar_wait), LV_OBJ_FLAG_HIDDEN);
+          }
+          auto t = ESPTime::from_epoch_local(id(radar_ts));
+          int h = t.hour % 12; if (h == 0) h = 12;
+          char buf[48];
+          snprintf(buf, sizeof(buf), "NWS loop of %d:%02d %s", h, t.minute, t.hour < 12 ? "AM" : "PM");
+          lv_label_set_text(id(lbl_radar_caption), buf);
+          lv_obj_set_style_text_color(id(lbl_radar_caption), lv_color_hex(0x6A7A8A), 0);
+
   - id: update_clock
     then:
       - lambda: |-
@@ -325,6 +487,28 @@ sensor:
 
 text_sensor:
   - platform: mqtt_subscribe
+    id: radar_updated
+    topic: radar/updated
+    on_value:
+      - lambda: |-
+          uint32_t ts = strtoul(x.c_str(), nullptr, 10);
+          if (ts == 0 || ts == id(radar_ts)) return;
+          id(radar_pending_ts) = ts;
+      - if:
+          condition:
+            lambda: 'return id(radar_pending_ts) != id(radar_ts);'
+          then:
+            - script.execute: radar_refresh
+
+  - platform: mqtt_subscribe
+    id: radar_frames
+    topic: radar/frames
+    on_value:
+      - lambda: |-
+          int n = atoi(x.c_str());
+          if (n >= 1 && n <= 10) id(radar_n) = n;
+
+  - platform: mqtt_subscribe
     id: wx_status
     topic: weather/status
     on_value:
@@ -348,8 +532,28 @@ text_sensor:
           lv_label_set_text(id(lbl_sunset), s.c_str());
 
 interval:
+  # radar animation: 200 ms per frame, 1.5 s pause on the newest (like NWS)
+  - interval: 200ms
+    then:
+      - lambda: |-
+          if (!id(radar_loaded) || id(radar_busy)) return;
+          if (id(radar_hold) > 0) { id(radar_hold)--; return; }
+          static online_image::OnlineImage *const frames[10] = {
+            id(radar_f0), id(radar_f1), id(radar_f2), id(radar_f3), id(radar_f4),
+            id(radar_f5), id(radar_f6), id(radar_f7), id(radar_f8), id(radar_f9)};
+          int n = id(radar_n);
+          id(radar_frame) = (id(radar_frame) + 1) % n;
+          int idx = 10 - n + id(radar_frame);     // the newest n of the 10 slots
+          lv_image_set_src(id(radar_img), frames[idx]->get_lv_image_dsc());
+          if (id(radar_frame) == n - 1) id(radar_hold) = 7;
+
   - interval: 5s
     then:
+      - lambda: |-
+          // radar caption turns orange when the loop on screen is over 20 min old
+          auto now = id(sntp_time).now();
+          if (now.is_valid() && id(radar_ts) != 0 && now.timestamp - (time_t) id(radar_ts) > 20 * 60)
+            lv_obj_set_style_text_color(id(lbl_radar_caption), lv_color_hex(0xFFB347), 0);
       - lambda: |-
           bool fresh = id(last_rx_ms) != 0 && (millis() - id(last_rx_ms)) < 60000 && id(weewx_online);
           lv_obj_set_style_bg_color(id(dot_fresh), lv_color_hex(fresh ? 0x3DDC84 : 0xFF4D4D), 0);
@@ -382,10 +586,10 @@ lvgl:
             styles: st_label
         - obj:
             id: radar_box
-            x: 20
-            y: 50
-            width: 600
-            height: 550
+            x: 18
+            y: 48
+            width: 604
+            height: 554
             bg_color: 0x0A1018
             border_color: 0x22303F
             border_width: 2
@@ -393,16 +597,22 @@ lvgl:
             pad_all: 0
             scrollable: false
             widgets:
-              - label:
+              - image:
+                  id: radar_img
                   align: CENTER
-                  text: "radar coming soon"
+                  src: radar_f9
+                  hidden: true
+              - label:
+                  id: lbl_radar_wait
+                  align: CENTER
+                  text: "loading radar..."
                   text_font: f_mid
                   text_color: 0x4A5A6A
         - label:
             id: lbl_radar_caption
             x: 20
             y: 612
-            text: ""
+            text: "waiting for radar"
             text_font: f_label
             text_color: 0x6A7A8A
 

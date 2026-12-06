@@ -11,3 +11,6 @@ config/.esphome/
 config/.device-builder*
 config/.receiver_peers.json
 config/.offloader_pairings.json
+
+# radar frames (regenerated every few minutes)
+radar/www/

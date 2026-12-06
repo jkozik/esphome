@@ -56,9 +56,14 @@ The Tab5 is meant for checking the weather at a glance. It does not replace a ph
 esphome/
 ├── docker-compose.yml          esphome/esphome (pinned tag), host network, 1.5-CPU cap
 ├── config/
-│   ├── tab5-weather.yaml       Tab5 firmware definition
+│   ├── tab5-weather.yaml       Tab5 firmware definition (the dashboard)
+│   ├── tab5-diag.yaml          diagnostic build: no display, I2C scan + WiFi/OTA
 │   ├── secrets.yaml            WiFi/OTA/API secrets  (gitignored, chmod 600)
 │   └── secrets.yaml.example    template
+├── radar/
+│   ├── Dockerfile              python + pillow + paho-mqtt
+│   ├── fetch_radar.py          NWS KLOT loop GIF -> frame0..9.jpg, MQTT radar/*
+│   └── www/                    the frames (gitignored), served by radar-web :8097
 └── README.md
 ```
 
@@ -120,7 +125,31 @@ printed on the label on the back, above the Espressif logo.
 | Wind, humidity, barometer + trend | weewxrtlsdr MQTT                                    |
 | Indoor temp                | weewxrtlsdr MQTT (originally from m5-env3)                 |
 | Sunrise / sunset           | computed on the Tab5 (ESPHome `sun` component), no network |
-| Radar loop                 | NWS KLOT, frames served on the LAN (Phase 5)               |
+| Radar loop                 | NWS KLOT, frames served on the LAN (Phase 5, see below)    |
+
+## Radar loop
+
+```
+ radar.weather.gov                radar-fetch (container)               radar-web :8097      Tab5
+ KLOT_loop.gif  ── every 2 min ─► conditional GET (ETag): only     ──►  frame0..9.jpg  ──►  10 online_image
+ 600x550, 10 frames  (only if     new loops are downloaded;             (nginx, LAN)        slots, played at
+ changed)                         split -> baseline JPEGs, written                          200 ms/frame,
+                                  atomically                                                1.5 s on newest
+                                        │ MQTT (retained)                                     ▲
+                                        └── radar/updated (loop epoch), radar/frames ────────┘ triggers download
+```
+
+- The Tab5 downloads the frames one after another, only when `radar/updated`
+  changes. While they download, the animation pauses on a frame that isn't
+  being replaced, because re-downloading a frame can move its memory.
+- The caption under the radar reads "NWS loop of h:mm". It turns orange if the
+  loop on screen is more than 20 minutes old. Each frame also has the NWS
+  timestamp (UTC and CST) printed in its bottom-right corner.
+- Check it from the VM: `docker logs radar-fetch`, and
+  `curl -I http://192.168.100.174:8097/frame9.jpg`.
+- **Back out:** `docker compose stop radar-fetch radar-web`. The Tab5 keeps
+  showing the last loop it downloaded. After a reboot it shows "loading
+  radar..." instead.
 
 ## Phases
 
@@ -131,7 +160,7 @@ printed on the label on the back, above the Espressif logo.
 | 2 | This project: ESPHome container                                   | done |
 | 3 | Tab5 "hello world": display, touch, WiFi, outTemp + dayRain via MQTT | flashed; ST7121 panel, OTA working |
 | 4 | Dashboard layout (LVGL): big temp (tinted) + rain, tiles, clock, freshness dot | first version installed 2026-12-06 |
-| 5 | Radar loop (left half)                                            | |
+| 5 | Radar loop (left half): radar-fetch + radar-web containers, 10 frames | built 2026-12-06 |
 | 6 | Later: swipe to a forecast page                                   | |
 
 ## Rollback

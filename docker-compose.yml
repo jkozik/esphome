@@ -35,5 +35,37 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Phase 5: NWS KLOT radar loop -> JPEG frames for the Tab5 (LAN only).
+  # Back out: docker compose stop radar-fetch radar-web (the Tab5 keeps the
+  # frames it already has, or shows the placeholder after a reboot).
+  radar-fetch:
+    build: ./radar
+    container_name: radar-fetch
+    restart: unless-stopped
+    volumes:
+      - ./radar/www:/www
+    environment:
+      - TZ=America/Chicago
+      - MQTT_HOST=192.168.100.174
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  radar-web:
+    image: nginx:1.27-alpine
+    container_name: radar-web
+    restart: unless-stopped
+    ports:
+      - "8097:80"                     # http://192.168.100.174:8097/frame0.jpg ...
+    volumes:
+      - ./radar/www:/usr/share/nginx/html:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
 volumes:
   esphome-cache:
