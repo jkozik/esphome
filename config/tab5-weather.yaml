@@ -66,6 +66,11 @@ ota:
   - platform: esphome
     password: !secret ota_password
 
+# After 3 boots that never finish starting up (e.g. a display hang + power
+# cycle), come up in safe mode: WiFi + OTA only, so a fix can be sent wirelessly.
+safe_mode:
+  num_attempts: 3
+
 mqtt:
   broker: ${mqtt_broker}
   discovery: false          # don't announce entities; we only subscribe
@@ -112,7 +117,7 @@ light:
 display:
   - platform: mipi_dsi
     id: tab5_display
-    model: M5STACK-TAB5-ST7123
+    model: M5STACK-TAB5-ST7121   # back label says ST7121 (2026-12-06)
     dimensions:
       width: 720
       height: 1280

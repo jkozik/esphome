@@ -90,10 +90,17 @@ http, and browsers only allow USB (Web Serial) access from https pages. So:
    - If it won't connect, put the Tab5 in download mode. Hold the **BOOT** button
      (on the side), tap **RESET**, then let go of BOOT.
 
-**After that (over WiFi).** In the dashboard, use **Install → Wirelessly**. You
-won't need the USB cable again.
+**After that (over WiFi), from the VM:**
+`docker exec esphome esphome run --no-logs --device 192.168.100.124 /project/config/tab5-weather.yaml`
+(build + OTA). Logs: `docker exec esphome esphome logs /project/config/tab5-weather.yaml --device 192.168.100.124`.
+
+**Tab5 buttons:** there is only a Power button. Download mode = hold Power ~2 s until the internal green LED blinks fast. Restart = double-click Power (off), wait 5 s, single-click (on). Flash with https://espressif.github.io/esptool-js/ at address `0x0` (web.esphome.io has no P4 support for "prepare").
+
+**Safe mode:** after 3 boots that never finish starting (e.g. a display hang + power cycles) it boots WiFi + OTA only for 5 minutes.
 
 ## Tab5 hardware revision
+
+**This unit (delivered 2026-11-18):** display chip **ST7121** (printed on the back label), ESP32-P4 chip revision **v1.3** (so `engineering_sample: true`), touch controller at I2C 0x55. IP 192.168.100.124.
 
 Tab5 units made after 2025-10-14 use one **ST7123** (or ST7121) chip for both the
 display and touch. Units made before then use ILI9881C + GT911. The chip name is
@@ -122,7 +129,7 @@ printed on the label on the back, above the Espressif logo.
 | 0 | Confirm ESPHome supports the Tab5 (2026.11.x: ST7123/ST7121 models) | done |
 | 1 | weewxrtlsdr publishes weather to MQTT (tab5mqtt service)         | live (branch feature/tab5-mqtt) |
 | 2 | This project: ESPHome container                                   | done |
-| 3 | Tab5 "hello world": display, touch, WiFi, outTemp + dayRain via MQTT | built, not yet flashed |
+| 3 | Tab5 "hello world": display, touch, WiFi, outTemp + dayRain via MQTT | flashed; ST7121 panel, OTA working |
 | 4 | Dashboard layout (LVGL)                                           | |
 | 5 | Radar loop (left half)                                            | |
 | 6 | Later: swipe to a forecast page                                   | |
