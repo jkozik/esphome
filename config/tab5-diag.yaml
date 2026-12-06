@@ -1,0 +1,131 @@
+# DIAGNOSTIC build (same device name as tab5-weather.yaml, so OTA works for both).
+# No display code: WiFi + MQTT + API + I2C scan, to identify the Tab5 hardware
+# revision (touch chip GT911 @0x14/0x5D = original; ST7123 @0x55 = newer).
+#
+# Originally: M5Stack Tab5 weather dashboard -- Phase 3 "hello world".
+# Goal: prove display + touch + WiFi (via the ESP32-C6 co-processor) + MQTT,
+# showing outside temp and rain today from weewxrtlsdr's weather/# MQTT topics.
+#
+# Hardware revision: Tab5 units made after 2025-10-14 use one ST7123 (or ST7121)
+# chip for display AND touch. Units bought Nov 2026 should be that revision.
+# The label on the back (above the Espressif logo) names the chip.
+#   - touch works but screen black  -> change display model ST7123 <-> ST7121
+#   - original GT911/ILI9881C unit  -> model M5STACK-TAB5 + gt911 touchscreen
+# Base pins from https://devices.esphome.io/devices/m5stack-tab5/
+
+substitutions:
+  name: tab5-weather
+  friendly_name: Tab5 Weather
+  mqtt_broker: 192.168.100.174
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  variant: esp32p4
+  cpu_frequency: 360MHz   # 400MHz is flagged experimental/may not boot
+  # This Tab5's P4 is chip revision v1.3 (esptool, 2026-12-05). Anything below
+  # rev3 must be built as an 'engineering sample' or the firmware won't run.
+  engineering_sample: true
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+    advanced:
+      enable_idf_experimental_features: true
+
+psram:
+  mode: hex
+  speed: 200MHz
+
+# WiFi lives on the ESP32-C6, reached over SDIO.
+esp32_hosted:
+  variant: esp32c6
+  clk_pin: GPIO12
+  cmd_pin: GPIO13
+  d0_pin: GPIO11
+  d1_pin: GPIO10
+  d2_pin: GPIO9
+  d3_pin: GPIO8
+  reset_pin: GPIO15
+  slot: 1
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+  level: DEBUG
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "Tab5-Weather Fallback"
+    password: !secret ota_password
+
+captive_portal:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+mqtt:
+  broker: ${mqtt_broker}
+  discovery: false          # don't announce entities; we only subscribe
+  topic_prefix: ${name}
+
+i2c:
+  - id: bsp_bus
+    sda: GPIO31
+    scl: GPIO32
+    frequency: 400kHz
+    scan: true
+
+esp_ldo:
+  - voltage: 2.5V
+    channel: 3
+
+pi4ioe5v6408:
+  - id: pi4ioe1
+    address: 0x43   # 4: lcd reset, 5: touch reset
+  - id: pi4ioe2
+    address: 0x44   # 0: wifi (C6) power
+
+switch:
+  - platform: gpio
+    id: wifi_power
+    name: "WiFi Power"
+    pin:
+      pi4ioe5v6408: pi4ioe2
+      number: 0
+    restore_mode: ALWAYS_ON
+
+  # take the LCD and touch controllers out of reset so they answer the scan
+  - platform: gpio
+    id: lcd_reset_release
+    pin:
+      pi4ioe5v6408: pi4ioe1
+      number: 4
+    restore_mode: ALWAYS_ON
+  - platform: gpio
+    id: touch_reset_release
+    pin:
+      pi4ioe5v6408: pi4ioe1
+      number: 5
+    restore_mode: ALWAYS_ON
+
+# After 3 boots that never finish starting up (e.g. a display hang + power
+# cycle), come up in safe mode: WiFi + OTA only, so a fix can be sent wirelessly.
+safe_mode:
+  num_attempts: 3
+
+interval:
+  - interval: 30s
+    then:
+      - lambda: |-
+          ESP_LOGI("diag", "I2C scan on bsp_bus:");
+          for (uint8_t a = 0x08; a < 0x78; a++) {
+            if (id(bsp_bus).write(a, nullptr, 0) == i2c::ERROR_OK) ESP_LOGI("diag", "  found 0x%02X", a);
+          }
