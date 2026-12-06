@@ -182,7 +182,7 @@ font:
     bpp: 4
   - file: { type: gfonts, family: Roboto, weight: 500 }
     id: f_rain
-    size: 130
+    size: 110
     glyphs: "0123456789.-"
     bpp: 4
   - file: { type: gfonts, family: Roboto, weight: 400 }
@@ -219,6 +219,9 @@ sensor:
           if (isnan(x)) return;
           char buf[12]; snprintf(buf, sizeof(buf), "%.1f", x);
           lv_label_set_text(id(lbl_temp), buf);
+          // LVGL align_to is one-shot: re-place °F now the number's width changed
+          lv_obj_update_layout(id(lbl_temp));
+          lv_obj_align_to(id(lbl_temp_unit), id(lbl_temp), LV_ALIGN_OUT_RIGHT_TOP, 6, 28);
           // tint by temperature
           uint32_t c;
           if      (x < 10)  c = 0x5E9BFF;   // bitter cold: deep blue
@@ -238,6 +241,8 @@ sensor:
           if (isnan(x)) return;
           char buf[12]; snprintf(buf, sizeof(buf), "%.2f", x);
           lv_label_set_text(id(lbl_rain), buf);
+          lv_obj_update_layout(id(lbl_rain));
+          lv_obj_align_to(id(lbl_rain_unit), id(lbl_rain), LV_ALIGN_OUT_RIGHT_BOTTOM, 6, -20);
 
   - platform: mqtt_subscribe
     id: rain_rate
@@ -245,8 +250,10 @@ sensor:
     on_value:
       - lambda: |-
           if (isnan(x)) return;
-          char buf[24]; snprintf(buf, sizeof(buf), "rate %.2f in/hr", x);
+          char buf[12]; snprintf(buf, sizeof(buf), "%.2f", x);
           lv_label_set_text(id(lbl_rate), buf);
+          lv_obj_update_layout(id(lbl_rate));
+          lv_obj_align_to(id(lbl_rate_unit), id(lbl_rate), LV_ALIGN_OUT_RIGHT_BOTTOM, 6, -20);
 
   - platform: mqtt_subscribe
     id: wind_speed
@@ -283,6 +290,8 @@ sensor:
           if (isnan(x)) return;
           char buf[12]; snprintf(buf, sizeof(buf), "%.2f", x);
           lv_label_set_text(id(lbl_baro), buf);
+          lv_obj_update_layout(id(lbl_baro));
+          lv_obj_align_to(id(lbl_baro_arrow), id(lbl_baro), LV_ALIGN_OUT_RIGHT_MID, 8, 0);
 
   - platform: mqtt_subscribe
     id: baro_trend
@@ -311,6 +320,8 @@ sensor:
           char buf[32];
           snprintf(buf, sizeof(buf), "updated %d:%02d:%02d %s", h, t.minute, t.second, t.hour < 12 ? "AM" : "PM");
           lv_label_set_text(id(lbl_updated), buf);
+          lv_obj_update_layout(id(lbl_updated));
+          lv_obj_align_to(id(dot_fresh), id(lbl_updated), LV_ALIGN_OUT_LEFT_MID, -10, 0);
 
 text_sensor:
   - platform: mqtt_subscribe
@@ -457,9 +468,14 @@ lvgl:
             text: "RAIN TODAY"
             styles: st_label
         - label:
+            x: 975
+            y: 296
+            text: "RAIN RATE"
+            styles: st_label
+        - label:
             id: lbl_rain
-            x: 668
-            y: 308
+            x: 670
+            y: 318
             text: "-.--"
             text_font: f_rain
             text_color: 0x4FC3F7
@@ -467,20 +483,27 @@ lvgl:
             id: lbl_rain_unit
             align_to:
               id: lbl_rain
-              align: OUT_RIGHT_TOP
+              align: OUT_RIGHT_BOTTOM
               x: 6
-              y: 20
+              y: -20
             text: "in"
-            text_font: f_unit
-            text_color: 0x4FC3F7
+            text_font: f_mid
+            text_color: 0x81D4FA
         - label:
             id: lbl_rate
+            x: 965
+            y: 318
+            text: "-.--"
+            text_font: f_rain
+            text_color: 0x4FC3F7
+        - label:
+            id: lbl_rate_unit
             align_to:
-              id: lbl_rain
+              id: lbl_rate
               align: OUT_RIGHT_BOTTOM
-              x: 12
-              y: -22
-            text: "rate -.-- in/hr"
+              x: 6
+              y: -20
+            text: "in/hr"
             text_font: f_mid
             text_color: 0x81D4FA
         - obj:
