@@ -21,6 +21,9 @@ esphome:
 esp32:
   variant: esp32p4
   cpu_frequency: 360MHz   # 400MHz is flagged experimental/may not boot
+  # This Tab5's P4 is chip revision v1.3 (esptool, 2026-12-05). Anything below
+  # rev3 must be built as an 'engineering sample' or the firmware won't run.
+  engineering_sample: true
   flash_size: 16MB
   framework:
     type: esp-idf
