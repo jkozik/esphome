@@ -130,7 +130,7 @@ printed on the label on the back, above the Espressif logo.
 | 1 | weewxrtlsdr publishes weather to MQTT (tab5mqtt service)         | live (branch feature/tab5-mqtt) |
 | 2 | This project: ESPHome container                                   | done |
 | 3 | Tab5 "hello world": display, touch, WiFi, outTemp + dayRain via MQTT | flashed; ST7121 panel, OTA working |
-| 4 | Dashboard layout (LVGL)                                           | |
+| 4 | Dashboard layout (LVGL): big temp (tinted) + rain, tiles, clock, freshness dot | first version installed 2026-12-06 |
 | 5 | Radar loop (left half)                                            | |
 | 6 | Later: swipe to a forecast page                                   | |
 
