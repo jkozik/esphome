@@ -13,6 +13,13 @@ half-written frame, then publishes retained MQTT messages:
     radar/status    online / offline (last will)
 
 The Tab5 re-downloads the frames when radar/updated changes.
+
+If MARKER_LAT and MARKER_LON are set, a small red dot (white rim) is drawn at
+that spot on every frame. The pixel position comes from a linear fit of the
+KLOT "standard" image (600x550), measured 2026-12-07 against the IL/WI line
+(42.4945 N, y=169), the IN/MI line (41.7597 N, y=263), the west edge of DuPage
+County (88.263 W, x=275) and the IL/IN line (87.525 W, x=377.5). Good to about
+1-2 px over the Chicago area. Leave either one unset to skip the dot.
 """
 
 import email.utils
@@ -24,7 +31,7 @@ import urllib.error
 import urllib.request
 
 import paho.mqtt.client as mqtt
-from PIL import Image
+from PIL import Image, ImageDraw
 
 URL = os.environ.get("RADAR_URL", "https://radar.weather.gov/ridge/standard/KLOT_loop.gif")
 OUT_DIR = os.environ.get("OUT_DIR", "/www")
@@ -33,6 +40,19 @@ MAX_FRAMES = int(os.environ.get("MAX_FRAMES", "10"))
 MQTT_HOST = os.environ.get("MQTT_HOST", "192.168.100.174")
 MQTT_PORT = int(os.environ.get("MQTT_PORT", "1883"))
 USER_AGENT = "tab5-radar-fetch/1.0 (home weather display)"
+MARKER_LAT = os.environ.get("MARKER_LAT")
+MARKER_LON = os.environ.get("MARKER_LON")
+MARKER_RADIUS = int(os.environ.get("MARKER_RADIUS", "4"))
+
+
+def marker_xy():
+    """Pixel position of MARKER_LAT/LON on the KLOT standard image, or None."""
+    if not (MARKER_LAT and MARKER_LON):
+        return None
+    lat, lon = float(MARKER_LAT), float(MARKER_LON)
+    x = 275 + (lon + 88.263) * 138.6
+    y = 263 - (lat - 41.7597) * 128.0
+    return round(x), round(y)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("radar")
@@ -64,13 +84,17 @@ def fetch(etag):
         raise
 
 
-def write_frames(gif_bytes):
+def write_frames(gif_bytes, marker=None):
     im = Image.open(io.BytesIO(gif_bytes))
     n = min(im.n_frames, MAX_FRAMES)
     first = im.n_frames - n          # keep the newest n frames
     for out_i, src_i in enumerate(range(first, im.n_frames)):
         im.seek(src_i)
         frame = im.convert("RGB")
+        if marker:
+            x, y, r = marker[0], marker[1], MARKER_RADIUS
+            ImageDraw.Draw(frame).ellipse((x - r, y - r, x + r, y + r),
+                                          fill=(255, 0, 0), outline=(255, 255, 255), width=1)
         tmp = os.path.join(OUT_DIR, f".frame{out_i}.tmp")
         # baseline (not progressive) JPEG: ESPHome decodes it while downloading
         frame.save(tmp, "JPEG", quality=85, optimize=True, progressive=False)
@@ -82,7 +106,8 @@ def main():
     client = mqtt_client()
     etag = None
     last_ts = None
-    log.info("watching %s every %ss -> %s", URL, CHECK_SECONDS, OUT_DIR)
+    marker = marker_xy()
+    log.info("watching %s every %ss -> %s; marker at %s", URL, CHECK_SECONDS, OUT_DIR, marker)
     while True:
         try:
             got = fetch(etag)
@@ -96,7 +121,7 @@ def main():
                     time.sleep(CHECK_SECONDS)
                     continue
                 last_ts = ts
-                n = write_frames(data)
+                n = write_frames(data, marker)
                 client.publish("radar/frames", str(n), retain=True)
                 client.publish("radar/updated", str(ts), retain=True)
                 log.info("new loop: %d frames, %d bytes, loop time %s", n, len(data),

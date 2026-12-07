@@ -47,6 +47,10 @@ services:
     environment:
       - TZ=America/Chicago
       - MQTT_HOST=192.168.100.174
+      # red "home" dot on the radar: the station location from weewx.conf
+      # (already public on the website). Remove both lines to drop the dot.
+      - MARKER_LAT=41.79
+      - MARKER_LON=-88.12
     logging:
       driver: json-file
       options:
