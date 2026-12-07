@@ -51,6 +51,7 @@ services:
       # (already public on the website). Remove both lines to drop the dot.
       - MARKER_LAT=41.79
       - MARKER_LON=-88.12
+      - MARKER_RADIUS=6
     logging:
       driver: json-file
       options:

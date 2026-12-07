@@ -94,7 +94,7 @@ def write_frames(gif_bytes, marker=None):
         if marker:
             x, y, r = marker[0], marker[1], MARKER_RADIUS
             ImageDraw.Draw(frame).ellipse((x - r, y - r, x + r, y + r),
-                                          fill=(255, 0, 0), outline=(255, 255, 255), width=1)
+                                          fill=(255, 0, 0), outline=(255, 255, 255), width=2)
         tmp = os.path.join(OUT_DIR, f".frame{out_i}.tmp")
         # baseline (not progressive) JPEG: ESPHome decodes it while downloading
         frame.save(tmp, "JPEG", quality=85, optimize=True, progressive=False)
