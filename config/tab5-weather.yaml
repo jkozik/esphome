@@ -100,6 +100,24 @@ switch:
       pi4ioe5v6408: pi4ioe2
       number: 0
     restore_mode: ALWAYS_ON
+  # battery charger: the factory firmware turns this on; without it the
+  # battery never charges and the Tab5 only runs on USB-C power
+  - platform: gpio
+    id: charge_enable
+    name: "Charge Enable"
+    pin:
+      pi4ioe5v6408: pi4ioe2
+      number: 7
+    restore_mode: ALWAYS_ON
+
+binary_sensor:
+  - platform: gpio
+    id: charging
+    name: "Charging"
+    pin:
+      pi4ioe5v6408: pi4ioe2
+      number: 6
+      mode: INPUT_PULLDOWN
 
 output:
   - platform: ledc
@@ -373,6 +391,22 @@ font:
 # Data: weewxrtlsdr's tab5mqtt service (retained topics, US units)
 # ---------------------------------------------------------------------------
 sensor:
+  # INA226 battery monitor (I2C 0x41). Current: positive = discharging,
+  # negative = charging. Published to MQTT under tab5-weather/sensor/...
+  - platform: ina226
+    i2c_id: bsp_bus
+    address: 0x41
+    adc_averaging: 16
+    max_current: 8.192A
+    shunt_resistance: 0.005ohm
+    update_interval: 60s
+    bus_voltage:
+      id: battery_voltage
+      name: "Battery Voltage"
+    current:
+      id: battery_current
+      name: "Battery Current"
+
   - platform: mqtt_subscribe
     id: out_temp
     topic: weather/outTemp
