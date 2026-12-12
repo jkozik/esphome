@@ -109,6 +109,17 @@ switch:
       pi4ioe5v6408: pi4ioe2
       number: 7
     restore_mode: ALWAYS_ON
+  # quick charge must be OFF (pin HIGH): with it on, the charger tries to
+  # negotiate fast charging with the adapter and, with a plain adapter,
+  # charges nothing (current 0, charging status blinking)
+  - platform: gpio
+    id: quick_charge
+    name: "Quick Charge"
+    pin:
+      pi4ioe5v6408: pi4ioe2
+      number: 5
+      inverted: true
+    restore_mode: ALWAYS_OFF
 
 binary_sensor:
   - platform: gpio
