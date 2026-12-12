@@ -120,6 +120,15 @@ switch:
       number: 5
       inverted: true
     restore_mode: ALWAYS_OFF
+  # USB5V_EN: M5Stack's own code (factory BSP and M5Unified) keeps this high;
+  # the ESPHome driver's reset leaves it low
+  - platform: gpio
+    id: usb_5v_power
+    name: "USB 5V Enable"
+    pin:
+      pi4ioe5v6408: pi4ioe2
+      number: 3
+    restore_mode: ALWAYS_ON
 
 binary_sensor:
   - platform: gpio
