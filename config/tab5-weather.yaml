@@ -100,18 +100,13 @@ switch:
       pi4ioe5v6408: pi4ioe2
       number: 0
     restore_mode: ALWAYS_ON
-  # battery charger: the factory firmware turns this on; without it the
-  # battery never charges and the Tab5 only runs on USB-C power
-  - platform: gpio
-    id: charge_enable
-    name: "Charge Enable"
-    pin:
-      pi4ioe5v6408: pi4ioe2
-      number: 7
-    restore_mode: ALWAYS_ON
-  # quick charge must be OFF (pin HIGH): with it on, the charger tries to
-  # negotiate fast charging with the adapter and, with a plain adapter,
-  # charges nothing (current 0, charging status blinking)
+  # Battery charging, set exactly as M5Stack's factory demo does at boot
+  # (M5Tab5-UserDemo hal_esp32.cpp: setChargeQcEnable(true), then
+  # setChargeEnable(true)). Quick charge ON = P5 driven LOW. Tested
+  # 2026-12-13: with P5 HIGH (quick charge off) or P5 left unconfigured,
+  # the charger charged nothing (0 A, CHG_STAT blinking) on every adapter;
+  # the factory firmware (P5 low) charged the NP-F550 at 0.92 A.
+  # Declared before charge_enable so P5 is set first, as in the factory code.
   - platform: gpio
     id: quick_charge
     name: "Quick Charge"
@@ -119,7 +114,14 @@ switch:
       pi4ioe5v6408: pi4ioe2
       number: 5
       inverted: true
-    restore_mode: ALWAYS_OFF
+    restore_mode: ALWAYS_ON
+  - platform: gpio
+    id: charge_enable
+    name: "Charge Enable"
+    pin:
+      pi4ioe5v6408: pi4ioe2
+      number: 7
+    restore_mode: ALWAYS_ON
   # USB5V_EN: M5Stack's own code (factory BSP and M5Unified) keeps this high;
   # the ESPHome driver's reset leaves it low
   - platform: gpio
