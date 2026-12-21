@@ -10,8 +10,8 @@ The Tab5 is meant for checking the weather at a glance. It does not replace the 
 ## Development environment
 From a vscode terminal, ssh into the VM running the ESPHome container.  Edit the config files.  They key one is tab5-weather.yaml.  The run the key docker exec commands to compile and upload the firmware to the Tab5 device.  Here's a high level diagram of the development environment:
 
-| <img width="1673" height="937" alt="image" src="https://github.com/user-attachments/assets/a12b6bd7-a8b7-438e-b34b-8962bf6595be" /> |
-| :---: |
+<img width="1673" height="937" alt="image" src="https://github.com/user-attachments/assets/a12b6bd7-a8b7-438e-b34b-8962bf6595be" /> 
+
 
 ## Block diagram
 
