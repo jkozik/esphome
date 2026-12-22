@@ -9,13 +9,14 @@ The Tab5 is meant for checking the weather at a glance. It does not replace the 
 
 <img width="640" alt="tab5-screen" src="https://github.com/user-attachments/assets/d400455b-4358-4923-8dcd-b7dead4dc511" />
 
+## TAB5 Product picture running factory firmware
 <img width="1200" height="1200" alt="image" src="https://github.com/user-attachments/assets/eb5080d8-89d9-4b63-b88c-b11dfe045752" />
 
 
-## Flow from Weather Data to TAB5
+## Data Flow from Weather Station to TAB5
 
 <img width="1679" height="913" alt="image" src="https://github.com/user-attachments/assets/8df189db-788c-4fff-ad02-6c20a1ee7882" />
-The TAB5 gets its weather telemetry from the MQTT Broker connected to the Weewx server that collects data from the Davis Vantage Pro2.  The TAB5 gets alerted that there's a new NWS radar image from the MQTT radar topic.  It pulls 10 images from the radar-web nginx container running on the .174.  The 10 images were created by converting the NWS's radar .gif into 10 separate .jpgs.  THe TAB5 doesnt do .gif files easily.  The radar-fetch container polls the NWS API portal.  
+The TAB5 gets its weather telemetry from the MQTT Broker connected to the Weewx server that collects data from the Davis Vantage Pro2.  The container weewxrtlsdr-weewx publishes the data under the topic weather.  The TAB5 gets alerted that there's a new NWS radar image from the MQTT radar topic.  It pulls 10 images from the radar-web nginx container running on the .174.  The 10 images were created by converting the NWS's radar .gif into 10 separate .jpgs.  THe TAB5 doesnt do .gif files easily.  The radar-fetch container polls the NWS API portal.  
 
 ## Development environment
 From a vscode terminal, ssh into the VM running the ESPHome container.  Edit the config files.  They key one is tab5-weather.yaml.  The run the key docker exec commands to compile and upload the firmware to the Tab5 device.  Here's a high level diagram of the development environment:
