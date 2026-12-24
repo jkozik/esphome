@@ -46,6 +46,23 @@ file is one line in `configuration.yaml`, under `homeassistant:`
 - **Another station** (Sanibel, someday): a second package file and a second
   dashboard file with their own settings. The card itself doesn't change.
 
+## What depends on what
+
+Nothing on the Tab5 or in ESPHome depends on Home Assistant. HA depends on four
+things in Naperville. Keep these and either side can change freely:
+
+| HA needs | Provided by |
+|---|---|
+| Topics `weather/...`: same names, US units | `tab5mqtt.py` in the **weewxrtlsdr** repo |
+| `radar/updated`: epoch seconds, sent after the picture is written | `radar/fetch_radar.py` |
+| `loop.jpg`: 600x550 frames stacked top to bottom, oldest first (any number) | `radar/fetch_radar.py` |
+| weewx174 at 100.64.139.88, ports 1883 and 8097 | Tailscale, the two compose files |
+
+The first two feed the Tab5 as well. The Tab5 layout (`config/tab5-weather.yaml`)
+and the card are separate copies of one design: a change to one doesn't reach the
+other. osprey runs its own copies of these files, so a push here changes nothing
+there until someone installs it.
+
 ## Back out
 
 1. Remove the `packages:` line from `configuration.yaml`, then `docker restart homeassistant`.
