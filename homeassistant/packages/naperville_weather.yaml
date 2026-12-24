@@ -1,0 +1,151 @@
+# Naperville weather in Home Assistant: sensors, radar picture, card and dashboard.
+#
+# Master copy: github.com/jkozik/esphome, homeassistant/packages/naperville_weather.yaml
+# Installed as: <HA config>/packages/naperville_weather.yaml, loaded by one line in
+# configuration.yaml, under `homeassistant:`
+#
+#   packages: !include_dir_named packages
+#
+# Back out: remove that line and restart Home Assistant.
+#
+# The topics reach osprey's Mosquitto through its receive-only bridge to Naperville
+# (../mosquitto/bridge-naperville-weather.conf). They are the topics the Tab5 reads,
+# with "naperville/" in front. All are retained, in US units.
+#
+# No expire_after, on purpose: like the Tab5, the page keeps the last numbers and
+# turns its dot red when they are over a minute old.
+
+mqtt:
+  sensor:
+    - name: Outdoor temperature
+      default_entity_id: sensor.naperville_outdoor_temperature
+      unique_id: naperville_outdoor_temperature
+      state_topic: naperville/weather/outTemp
+      device_class: temperature
+      unit_of_measurement: "°F"
+      suggested_display_precision: 1
+      device: &naperville_device
+        identifiers: [naperville_weewxrtlsdr]
+        name: Naperville weather
+        manufacturer: Davis
+        model: weewx (weewxrtlsdr), bridged from Naperville
+        configuration_url: https://napervilleweather.com/
+
+    - name: Outdoor humidity
+      default_entity_id: sensor.naperville_outdoor_humidity
+      unique_id: naperville_outdoor_humidity
+      state_topic: naperville/weather/outHumidity
+      device_class: humidity
+      unit_of_measurement: "%"
+      suggested_display_precision: 0
+      device: *naperville_device
+
+    - name: Indoor temperature
+      default_entity_id: sensor.naperville_indoor_temperature
+      unique_id: naperville_indoor_temperature
+      state_topic: naperville/weather/inTemp
+      device_class: temperature
+      unit_of_measurement: "°F"
+      suggested_display_precision: 1
+      device: *naperville_device
+
+    - name: Wind speed
+      default_entity_id: sensor.naperville_wind_speed
+      unique_id: naperville_wind_speed
+      state_topic: naperville/weather/windSpeed
+      device_class: wind_speed
+      unit_of_measurement: "mph"
+      suggested_display_precision: 0
+      device: *naperville_device
+
+    - name: Barometer
+      default_entity_id: sensor.naperville_barometer
+      unique_id: naperville_barometer
+      state_topic: naperville/weather/barometer
+      device_class: atmospheric_pressure
+      unit_of_measurement: "inHg"
+      suggested_display_precision: 2
+      device: *naperville_device
+
+    - name: Barometer trend
+      default_entity_id: sensor.naperville_barometer_trend
+      unique_id: naperville_barometer_trend
+      state_topic: naperville/weather/barometerTrend
+      unit_of_measurement: "inHg"
+      suggested_display_precision: 3
+      device: *naperville_device
+
+    - name: Rain today
+      default_entity_id: sensor.naperville_rain_today
+      unique_id: naperville_rain_today
+      state_topic: naperville/weather/dayRain
+      device_class: precipitation
+      unit_of_measurement: "in"
+      suggested_display_precision: 2
+      device: *naperville_device
+
+    - name: Rain rate
+      default_entity_id: sensor.naperville_rain_rate
+      unique_id: naperville_rain_rate
+      state_topic: naperville/weather/rainRate
+      device_class: precipitation_intensity
+      unit_of_measurement: "in/h"
+      suggested_display_precision: 2
+      device: *naperville_device
+
+    - name: Last report
+      default_entity_id: sensor.naperville_last_report
+      unique_id: naperville_last_report
+      state_topic: naperville/weather/dateTime
+      # epoch seconds -> the ISO time that HA wants
+      value_template: "{{ (value | int) | timestamp_custom('%Y-%m-%dT%H:%M:%S+00:00', false) }}"
+      device_class: timestamp
+      device: *naperville_device
+
+    - name: Radar updated
+      default_entity_id: sensor.naperville_radar_updated
+      unique_id: naperville_radar_updated
+      state_topic: naperville/radar/updated
+      # epoch seconds -> the ISO time that HA wants
+      value_template: "{{ (value | int) | timestamp_custom('%Y-%m-%dT%H:%M:%S+00:00', false) }}"
+      device_class: timestamp
+      device: *naperville_device
+
+    - name: Station status
+      default_entity_id: sensor.naperville_station_status
+      unique_id: naperville_station_status
+      state_topic: naperville/weather/status      # online / offline
+      device: *naperville_device
+
+# The radar loop: one JPEG holding all the frames, served by radar-web in Naperville
+# and reached over Tailscale. The time in the address changes with each new loop. HA
+# downloads the picture only when a browser showing the page asks for it.
+template:
+  - image:
+      - name: Naperville radar loop
+        default_entity_id: image.naperville_radar_loop
+        unique_id: naperville_radar_loop
+        url: >-
+          http://100.64.139.88:8097/loop.jpg?t={{ as_timestamp(states('sensor.naperville_radar_updated'), 0) | int }}
+        availability: "{{ has_value('sensor.naperville_radar_updated') }}"
+
+# Live values only: keep them out of HA's history database.
+recorder:
+  exclude:
+    entity_globs:
+      - sensor.naperville_*
+      - image.naperville_*
+
+# The card. After changing the .js file, raise v= so browsers and Cloudflare fetch it again.
+frontend:
+  extra_module_url:
+    - /local/tab5-weather-card.js?v=1.0.0
+
+lovelace:
+  dashboards:
+    naperville-weather:
+      mode: yaml
+      title: Naperville Weather
+      icon: mdi:weather-partly-rainy
+      show_in_sidebar: true
+      filename: dashboards/naperville-weather.yaml

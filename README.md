@@ -80,7 +80,8 @@ esphome/
 ├── radar/
 │   ├── Dockerfile              python + pillow + paho-mqtt
 │   ├── fetch_radar.py          NWS KLOT loop GIF -> frame0..9.jpg, MQTT radar/*
-│   └── www/                    the frames (gitignored), served by radar-web :8097
+│   └── www/                    the frames + loop.jpg (gitignored), served by radar-web :8097
+├── homeassistant/              the same screen as a Home Assistant page (see its README)
 └── README.md
 ```
 
@@ -331,6 +332,8 @@ The workflow:
   `docker-compose.yml`, set to the station location (41.79, -88.12). The fetcher
   draws it into every frame. To drop it, remove those lines and run
   `docker compose up -d radar-fetch`.
+- **`loop.jpg`:** the same frames stacked in one picture, for the Home Assistant
+  page ([homeassistant/](homeassistant/README.md)). The Tab5 doesn't use it.
 - **Refresh:** NWS posts a new loop about every 5 min. The fetcher checks every
   2 min, and the Tab5 downloads it about 6 s after that.
 - **Back out:** `docker compose stop radar-fetch radar-web`. The Tab5 keeps

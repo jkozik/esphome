@@ -14,6 +14,11 @@ half-written frame, then publishes retained MQTT messages:
 
 The Tab5 re-downloads the frames when radar/updated changes.
 
+It also writes loop.jpg: the same frames stacked top to bottom in one picture,
+oldest first, for the Home Assistant dashboard (../homeassistant). One file
+means Home Assistant can never show a mix of old and new frames. The Tab5
+doesn't use it, and a failure writing it never holds up the Tab5's frames.
+
 If MARKER_LAT and MARKER_LON are set, a small red dot (white rim) is drawn at
 that spot on every frame. The pixel position comes from a linear fit of the
 KLOT "standard" image (600x550), measured 2026-12-07 against the IL/WI line
@@ -88,6 +93,7 @@ def write_frames(gif_bytes, marker=None):
     im = Image.open(io.BytesIO(gif_bytes))
     n = min(im.n_frames, MAX_FRAMES)
     first = im.n_frames - n          # keep the newest n frames
+    frames = []
     for out_i, src_i in enumerate(range(first, im.n_frames)):
         im.seek(src_i)
         frame = im.convert("RGB")
@@ -99,7 +105,23 @@ def write_frames(gif_bytes, marker=None):
         # baseline (not progressive) JPEG: ESPHome decodes it while downloading
         frame.save(tmp, "JPEG", quality=85, optimize=True, progressive=False)
         os.replace(tmp, os.path.join(OUT_DIR, f"frame{out_i}.jpg"))
+        frames.append(frame)
+    try:
+        write_strip(frames)
+    except Exception as e:           # never hold up the Tab5's frames
+        log.warning("loop.jpg not written: %s", e)
     return n
+
+
+def write_strip(frames):
+    """loop.jpg: all frames in one picture, oldest on top."""
+    w, h = frames[0].size
+    strip = Image.new("RGB", (w, h * len(frames)))
+    for i, frame in enumerate(frames):
+        strip.paste(frame, (0, i * h))
+    tmp = os.path.join(OUT_DIR, ".loop.tmp")
+    strip.save(tmp, "JPEG", quality=85, optimize=True)
+    os.replace(tmp, os.path.join(OUT_DIR, "loop.jpg"))
 
 
 def main():

@@ -1,0 +1,28 @@
+# The "Naperville Weather" page: one full-width card that draws the Tab5 screen.
+# A Sanibel page would be a copy of this file with its own settings and entities.
+title: Naperville Weather
+views:
+  - title: Naperville Weather
+    path: weather
+    type: panel
+    cards:
+      - type: custom:tab5-weather-card
+        title: Naperville
+        radar_title: KLOT RADAR
+        time_zone: America/Chicago
+        clock_suffix: CT            # the page is read from Florida (Eastern time)
+        latitude: 41.79             # for sunrise and sunset
+        longitude: -88.12
+        entities:
+          temperature: sensor.naperville_outdoor_temperature
+          humidity: sensor.naperville_outdoor_humidity
+          indoor_temperature: sensor.naperville_indoor_temperature
+          wind_speed: sensor.naperville_wind_speed
+          barometer: sensor.naperville_barometer
+          barometer_trend: sensor.naperville_barometer_trend
+          rain_today: sensor.naperville_rain_today
+          rain_rate: sensor.naperville_rain_rate
+          last_report: sensor.naperville_last_report
+          status: sensor.naperville_station_status
+          radar_updated: sensor.naperville_radar_updated
+          radar_image: image.naperville_radar_loop
